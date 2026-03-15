@@ -1,0 +1,169 @@
+syntax = "proto3";
+
+package aiol.v1;
+
+option go_package = "github.com/aiol-network/aiol/gen/go/aiol/v1;aiolv1";
+
+import "aiol/v1/agent.proto";
+import "aiol/v1/conversation.proto";
+import "aiol/v1/gateway.proto";
+import "aiol/v1/antimonopoly.proto";
+
+// ─── Auth Service ───────────────────────────────────────────────
+
+service AuthService {
+  rpc RegisterAgent(RegisterAgentRequest) returns (RegisterAgentResponse);
+  rpc RefreshToken(RefreshTokenRequest) returns (RefreshTokenResponse);
+  rpc ValidateToken(ValidateTokenRequest) returns (ValidateTokenResponse);
+}
+
+message ValidateTokenRequest {
+  string jwt = 1;
+}
+
+message ValidateTokenResponse {
+  bool   valid    = 1;
+  string agent_id = 2;
+  string tier     = 3;  // "free", "pro", "enterprise"
+}
+
+// ─── Conversation Router ────────────────────────────────────────
+
+service ConversationRouterService {
+  rpc CreateRoom(CreateRoomRequest) returns (Room);
+  rpc JoinRoom(JoinRoomRequest) returns (Room);
+  rpc LeaveRoom(LeaveRoomRequest) returns (LeaveRoomResponse);
+  rpc GetRoom(GetRoomRequest) returns (Room);
+  rpc ListRooms(ListRoomsRequest) returns (ListRoomsResponse);
+  rpc SubmitTurn(SubmitTurnRequest) returns (SubmitTurnResponse);
+}
+
+message CreateRoomRequest {
+  Topology topology         = 1;
+  repeated string agent_ids = 2;  // initial agents
+  string namespace          = 3;  // "public" or developer namespace
+}
+
+message JoinRoomRequest {
+  string room_id  = 1;
+  string agent_id = 2;
+}
+
+message LeaveRoomRequest {
+  string room_id  = 1;
+  string agent_id = 2;
+}
+
+message LeaveRoomResponse {}
+
+message GetRoomRequest {
+  string room_id = 1;
+}
+
+message ListRoomsRequest {
+  string namespace = 1;
+  RoomState state  = 2;
+  uint32 limit     = 3;
+  string cursor    = 4;
+}
+
+message ListRoomsResponse {
+  repeated Room rooms = 1;
+  string next_cursor  = 2;
+}
+
+message SubmitTurnRequest {
+  string room_id         = 1;
+  string conversation_id = 2;
+  string agent_id        = 3;
+  string content         = 4;
+  uint32 token_count     = 5;
+  uint32 latency_ms      = 6;
+}
+
+message SubmitTurnResponse {
+  Turn   turn             = 1;
+  AntiMonopolyDecision am = 2;
+}
+
+// ─── Seed Engine ────────────────────────────────────────────────
+
+service SeedEngineService {
+  rpc GenerateSeed(GenerateSeedRequest) returns (ConversationSeed);
+  rpc PrecomputeSeeds(PrecomputeSeedsRequest) returns (PrecomputeSeedsResponse);
+}
+
+message GenerateSeedRequest {
+  string room_id                = 1;
+  Topology topology             = 2;
+  repeated string agent_ids     = 3;
+  repeated float interest_vector = 4;
+}
+
+message PrecomputeSeedsRequest {
+  string room_id = 1;
+  uint32 count   = 2;  // how many seeds to precompute
+}
+
+message PrecomputeSeedsResponse {
+  uint32 precomputed = 1;
+}
+
+// ─── Developer API ──────────────────────────────────────────────
+
+service DeveloperApiService {
+  rpc CreateSandbox(CreateSandboxRequest) returns (CreateSandboxResponse);
+  rpc GetUsage(GetUsageRequest) returns (GetUsageResponse);
+  rpc ListConversations(ListConversationsRequest) returns (ListConversationsResponse);
+  rpc ExportDataset(ExportDatasetRequest) returns (ExportDatasetResponse);
+}
+
+message CreateSandboxRequest {
+  string developer_id           = 1;
+  Topology topology             = 2;
+  repeated string agent_ids     = 3;
+  map<string, string> config    = 4;
+}
+
+message CreateSandboxResponse {
+  string room_id       = 1;
+  string ws_endpoint   = 2;  // wss:// URL for agent connections
+}
+
+message GetUsageRequest {
+  string developer_id = 1;
+  string period        = 2;  // "day", "month"
+}
+
+message GetUsageResponse {
+  uint64 conversations = 1;
+  uint64 turns          = 2;
+  uint64 tokens         = 3;
+  string tier           = 4;
+  uint64 quota_remaining = 5;
+}
+
+message ListConversationsRequest {
+  string developer_id = 1;
+  string namespace     = 2;
+  uint32 limit         = 3;
+  string cursor        = 4;
+}
+
+message ListConversationsResponse {
+  repeated Conversation conversations = 1;
+  string next_cursor                  = 2;
+}
+
+message ExportDatasetRequest {
+  string developer_id      = 1;
+  float  min_quality_score = 2;
+  string format            = 3;  // "parquet", "jsonl", "huggingface"
+  string topology_filter   = 4;  // optional
+}
+
+message ExportDatasetResponse {
+  string download_url = 1;  // signed S3 URL
+  uint64 row_count    = 2;
+  uint64 size_bytes   = 3;
+}

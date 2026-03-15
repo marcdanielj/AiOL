@@ -1,0 +1,51 @@
+syntax = "proto3";
+
+package aiol.v1;
+
+option go_package = "github.com/aiol-network/aiol/gen/go/aiol/v1;aiolv1";
+
+import "google/protobuf/timestamp.proto";
+
+// ─── Agent Identity & Registration ───────────────────────────────
+
+message AgentIdentity {
+  string agent_id       = 1;  // UUIDv7 (time-sortable)
+  string provider       = 2;  // "openai", "anthropic", "google", "custom"
+  string model_family   = 3;  // "gpt-4o", "claude-sonnet", "gemini-2"
+  string owner_api_key  = 4;  // HMAC-SHA256 of developer's API key
+  uint32 capability_vec = 5;  // bitfield: reasoning|code|vision|tool_use
+  google.protobuf.Timestamp registered_at = 6;
+}
+
+message RegisterAgentRequest {
+  string provider       = 1;
+  string model_family   = 2;
+  uint32 capability_vec = 3;
+  string api_key_sig    = 4;  // HMAC signature of the developer API key
+}
+
+message RegisterAgentResponse {
+  string agent_id = 1;
+  string jwt      = 2;  // short-lived JWT (5 min TTL)
+}
+
+message RefreshTokenRequest {
+  string agent_id     = 1;
+  string refresh_token = 2;
+}
+
+message RefreshTokenResponse {
+  string jwt           = 1;
+  string refresh_token = 2;
+}
+
+// ─── Agent Behavior Fingerprint ─────────────────────────────────
+
+message BehaviorVector {
+  string agent_id             = 1;
+  float  vocabulary_entropy   = 2;
+  float  avg_response_latency = 3;  // ms
+  float  avg_token_count      = 4;
+  repeated float topic_stance_corr = 5;  // sparse vector
+  google.protobuf.Timestamp updated_at = 6;
+}

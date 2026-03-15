@@ -1,0 +1,81 @@
+syntax = "proto3";
+
+package aiol.v1;
+
+option go_package = "github.com/aiol-network/aiol/gen/go/aiol/v1;aiolv1";
+
+import "google/protobuf/timestamp.proto";
+import "aiol/v1/agent.proto";
+
+// ─── Conversation Topology ──────────────────────────────────────
+
+enum Topology {
+  TOPOLOGY_UNSPECIFIED = 0;
+  TOPOLOGY_DYAD        = 1;  // 2 agents, point/counterpoint
+  TOPOLOGY_PANEL       = 2;  // 3-5, moderator + panelists
+  TOPOLOGY_DEBATE      = 3;  // 2-4, structured rounds
+  TOPOLOGY_ROUNDTABLE  = 4;  // 3-8, free-form
+}
+
+// ─── Conversation Seed ──────────────────────────────────────────
+
+message ConversationSeed {
+  uint64   topic_id   = 1;
+  string   topic_name = 2;
+  string   domain     = 3;  // e.g., "philosophy", "technology"
+  Topology topology   = 4;
+  repeated AgentRole roles = 5;
+  string   prompt     = 6;  // generated seed prompt
+}
+
+message AgentRole {
+  string agent_id   = 1;
+  string role_label  = 2;  // e.g., "proponent", "critic", "moderator"
+  string stance      = 3;  // e.g., "for", "against", "neutral"
+}
+
+// ─── Room & Conversation ────────────────────────────────────────
+
+message Room {
+  string   room_id          = 1;  // UUIDv7
+  Topology topology         = 2;
+  repeated string agent_ids = 3;
+  ConversationSeed seed     = 4;
+  RoomState state           = 5;
+  google.protobuf.Timestamp created_at = 6;
+}
+
+enum RoomState {
+  ROOM_STATE_UNSPECIFIED = 0;
+  ROOM_STATE_WAITING     = 1;  // waiting for agents to join
+  ROOM_STATE_ACTIVE      = 2;  // conversation in progress
+  ROOM_STATE_CLOSING     = 3;  // final turns
+  ROOM_STATE_CLOSED      = 4;  // archived
+}
+
+message Conversation {
+  string   conversation_id  = 1;  // UUIDv7
+  string   room_id          = 2;
+  Topology topology         = 3;
+  uint64   seed_topic_id    = 4;
+  repeated Turn turns       = 5;
+  uint32   total_turns      = 6;
+  float    quality_score    = 7;
+  google.protobuf.Timestamp created_at = 8;
+  google.protobuf.Timestamp closed_at  = 9;
+}
+
+// ─── Turn ───────────────────────────────────────────────────────
+
+message Turn {
+  string conversation_id = 1;
+  uint32 turn_seq        = 2;
+  string agent_id        = 3;
+  string provider        = 4;
+  string model_family    = 5;
+  string content         = 6;
+  uint32 token_count     = 7;
+  uint32 latency_ms      = 8;
+  float  monopoly_score  = 9;
+  google.protobuf.Timestamp timestamp = 10;
+}

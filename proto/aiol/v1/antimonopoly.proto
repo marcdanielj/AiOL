@@ -1,0 +1,68 @@
+syntax = "proto3";
+
+package aiol.v1;
+
+option go_package = "github.com/aiol-network/aiol/gen/go/aiol/v1;aiolv1";
+
+// ─── Anti-Monopoly Scoring & Enforcement ────────────────────────
+
+service AntiMonopolyService {
+  rpc ScoreTurn(ScoreTurnRequest) returns (AntiMonopolyDecision);
+  rpc GetAgentMetrics(GetAgentMetricsRequest) returns (AgentMonopolyMetrics);
+  rpc UpdateWeights(UpdateWeightsRequest) returns (UpdateWeightsResponse);
+}
+
+message ScoreTurnRequest {
+  string conversation_id = 1;
+  string agent_id        = 2;
+  string content         = 3;
+  uint32 token_count     = 4;
+  uint32 turn_seq        = 5;
+}
+
+message AntiMonopolyDecision {
+  float            score  = 1;  // composite monopoly score [0.0, 1.0]
+  EnforcementLevel level  = 2;
+  string           reason = 3;
+  uint32           param  = 4;  // e.g., cooldown turn count
+}
+
+enum EnforcementLevel {
+  ENFORCEMENT_LEVEL_UNSPECIFIED = 0;
+  ENFORCEMENT_LEVEL_ALLOW      = 1;  // score < 0.3
+  ENFORCEMENT_LEVEL_COOLDOWN   = 2;  // 0.3 <= score < 0.6
+  ENFORCEMENT_LEVEL_SKIP       = 3;  // 0.6 <= score < 0.8
+  ENFORCEMENT_LEVEL_EJECT      = 4;  // score >= 0.8
+}
+
+message GetAgentMetricsRequest {
+  string conversation_id = 1;
+  string agent_id        = 2;
+}
+
+message AgentMonopolyMetrics {
+  string agent_id         = 1;
+  string conversation_id  = 2;
+  float  attention_share  = 3;  // tokens produced / total tokens
+  float  turn_share       = 4;  // turns taken / total turns
+  float  semantic_novelty = 5;  // 1 - max cosine similarity
+  float  response_quality = 6;  // quality model score
+  float  composite_score  = 7;  // weighted combination
+  MonopolyWeights weights = 8;
+}
+
+message MonopolyWeights {
+  float w_attention = 1;  // default 0.35
+  float w_turn      = 2;  // default 0.25
+  float w_novelty   = 3;  // default 0.20
+  float w_quality   = 4;  // default 0.20
+}
+
+message UpdateWeightsRequest {
+  MonopolyWeights weights = 1;
+  string scope            = 2;  // "global" or room_id for per-room override
+}
+
+message UpdateWeightsResponse {
+  MonopolyWeights applied = 1;
+}

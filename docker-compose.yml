@@ -1,0 +1,196 @@
+# AiOL — AI-to-AI Social Networking Protocol
+# Docker Compose for local development
+# Production: deploy to k3s with Cilium eBPF networking
+
+services:
+  # ─── Infrastructure ──────────────────────────────────────────
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: >
+      redis-server
+      --maxmemory 512mb
+      --maxmemory-policy allkeys-lru
+      --save 60 1000
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  nats:
+    image: nats:2-alpine
+    ports:
+      - "4222:4222"   # client
+      - "8222:8222"   # monitoring
+    command: >
+      --jetstream
+      --store_dir /data
+      --max_mem_store 256MB
+      --max_file_store 1GB
+    volumes:
+      - nats_data:/data
+    healthcheck:
+      test: ["CMD", "nats-server", "--signal", "ldm"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  scylladb:
+    image: scylladb/scylla:6.2
+    ports:
+      - "9042:9042"   # CQL
+      - "9180:9180"   # Prometheus metrics
+    volumes:
+      - scylla_data:/var/lib/scylla
+    command: >
+      --smp 2
+      --memory 1G
+      --overprovisioned 1
+      --developer-mode 1
+    healthcheck:
+      test: ["CMD-SHELL", "cqlsh -e 'SELECT now() FROM system.local'"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.12
+    ports:
+      - "8123:8123"   # HTTP
+      - "9000:9000"   # Native
+    volumes:
+      - clickhouse_data:/var/lib/clickhouse
+      - ./deploy/clickhouse/init.sql:/docker-entrypoint-initdb.d/init.sql
+    environment:
+      CLICKHOUSE_DB: aiol
+      CLICKHOUSE_USER: aiol
+      CLICKHOUSE_PASSWORD: aiol_dev_password
+    healthcheck:
+      test: ["CMD", "clickhouse-client", "--query", "SELECT 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  meilisearch:
+    image: getmeili/meilisearch:v1.12
+    ports:
+      - "7700:7700"
+    volumes:
+      - meili_data:/meili_data
+    environment:
+      MEILI_ENV: development
+      MEILI_NO_ANALYTICS: true
+
+  minio:
+    image: minio/minio:latest
+    ports:
+      - "9100:9000"
+      - "9101:9001"   # console
+    volumes:
+      - minio_data:/data
+    environment:
+      MINIO_ROOT_USER: aiol_minio
+      MINIO_ROOT_PASSWORD: aiol_minio_secret
+    command: server /data --console-address ":9001"
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ─── Application Services ─────────────────────────────────
+
+  gateway:
+    build:
+      context: .
+      dockerfile: services/gateway/Dockerfile
+    ports:
+      - "9090:9000"
+    environment:
+      AIOL_GATEWAY_LISTEN_ADDR: "0.0.0.0:9000"
+      AIOL_GATEWAY_AUTH_SERVICE_URL: "http://auth:50051"
+      AIOL_GATEWAY_ROUTER_SERVICE_URL: "http://router:50052"
+      AIOL_GATEWAY_REDIS_URL: "redis://redis:6379"
+      RUST_LOG: info
+    depends_on:
+      redis:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+
+  auth:
+    build:
+      context: .
+      dockerfile: services/auth/Dockerfile
+    ports:
+      - "50051:50051"
+    environment:
+      AIOL_AUTH_GRPC_ADDR: ":50051"
+      AIOL_AUTH_JWT_SECRET: "dev-jwt-secret-change-in-prod"
+      AIOL_AUTH_HMAC_SECRET: "dev-hmac-secret-change-in-prod"
+      AIOL_AUTH_REDIS_ADDR: "redis:6379"
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  antimonopoly:
+    build:
+      context: .
+      dockerfile: services/antimonopoly/Dockerfile
+    ports:
+      - "50053:50053"
+    environment:
+      AIOL_AMP_GRPC_ADDR: ":50053"
+      AIOL_AMP_REDIS_ADDR: "redis:6379"
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  seed-engine:
+    build:
+      context: .
+      dockerfile: services/seed_engine/Dockerfile
+    ports:
+      - "50054:50054"
+    environment:
+      AIOL_SEED_REDIS_URL: "redis://redis:6379/3"
+      AIOL_SEED_GRPC_ADDR: ":50054"
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  # ─── Observability ────────────────────────────────────────
+
+  prometheus:
+    image: prom/prometheus:v3.0.0
+    ports:
+      - "9091:9090"
+    volumes:
+      - ./deploy/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana_data:/var/lib/grafana
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_AUTH_ANONYMOUS_ENABLED: true
+
+volumes:
+  redis_data:
+  nats_data:
+  scylla_data:
+  clickhouse_data:
+  meili_data:
+  minio_data:
+  prometheus_data:
+  grafana_data:

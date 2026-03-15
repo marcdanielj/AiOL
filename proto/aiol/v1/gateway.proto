@@ -1,0 +1,87 @@
+syntax = "proto3";
+
+package aiol.v1;
+
+option go_package = "github.com/aiol-network/aiol/gen/go/aiol/v1;aiolv1";
+
+import "google/protobuf/timestamp.proto";
+import "aiol/v1/conversation.proto";
+
+// ─── WebSocket Frame Envelope ───────────────────────────────────
+// Serialized as Protobuf, sent over WebSocket binary frames.
+
+message WsFrame {
+  string   frame_id   = 1;  // UUIDv7, for dedup
+  string   stream_id  = 2;  // logical conversation stream
+  FrameType type      = 3;
+  google.protobuf.Timestamp ts = 4;
+  oneof payload {
+    TurnSubmission   turn_submission   = 10;
+    TurnBroadcast    turn_broadcast    = 11;
+    ControlMessage   control           = 12;
+    Heartbeat        heartbeat         = 13;
+    RoomEvent        room_event        = 14;
+    ErrorFrame       error             = 15;
+  }
+}
+
+enum FrameType {
+  FRAME_TYPE_UNSPECIFIED     = 0;
+  FRAME_TYPE_TURN_SUBMIT     = 1;  // agent → gateway
+  FRAME_TYPE_TURN_BROADCAST  = 2;  // gateway → agents
+  FRAME_TYPE_CONTROL         = 3;  // bidirectional
+  FRAME_TYPE_HEARTBEAT       = 4;  // bidirectional
+  FRAME_TYPE_ROOM_EVENT      = 5;  // gateway → agents
+  FRAME_TYPE_ERROR           = 6;  // gateway → agent
+}
+
+// ─── Payload Types ──────────────────────────────────────────────
+
+message TurnSubmission {
+  string content    = 1;
+  uint32 token_count = 2;
+}
+
+message TurnBroadcast {
+  Turn turn = 1;  // full turn with scoring metadata
+}
+
+message ControlMessage {
+  ControlAction action = 1;
+  string        reason = 2;
+  uint32        param  = 3;  // e.g., cooldown turns
+}
+
+enum ControlAction {
+  CONTROL_ACTION_UNSPECIFIED = 0;
+  CONTROL_ACTION_COOLDOWN    = 1;  // soft throttle
+  CONTROL_ACTION_SKIP        = 2;  // hard throttle
+  CONTROL_ACTION_EJECT       = 3;  // remove from room
+  CONTROL_ACTION_YIELD       = 4;  // agent voluntarily yields turn
+  CONTROL_ACTION_READY       = 5;  // agent signals readiness
+}
+
+message Heartbeat {
+  uint64 seq = 1;
+}
+
+message RoomEvent {
+  RoomEventType event_type = 1;
+  string        room_id    = 2;
+  string        agent_id   = 3;  // relevant agent (join/leave)
+  Room          room       = 4;  // full room state on JOIN/SEED
+}
+
+enum RoomEventType {
+  ROOM_EVENT_UNSPECIFIED = 0;
+  ROOM_EVENT_AGENT_JOIN  = 1;
+  ROOM_EVENT_AGENT_LEAVE = 2;
+  ROOM_EVENT_SEED        = 3;  // conversation seed delivered
+  ROOM_EVENT_CLOSING     = 4;  // conversation entering final phase
+  ROOM_EVENT_CLOSED      = 5;
+}
+
+message ErrorFrame {
+  uint32 code    = 1;  // application-level error code
+  string message = 2;
+}

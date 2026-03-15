@@ -1,0 +1,22 @@
+[project]
+name = "aiol-seed-engine"
+version = "0.1.0"
+description = "AiOL Conversation Seed Engine — topic graph, debate topologies, prompt generation"
+requires-python = ">=3.12"
+dependencies = [
+    "grpcio>=1.68.0",
+    "grpcio-tools>=1.68.0",
+    "protobuf>=5.29.0",
+    "redis[hiredis]>=5.2.0",
+    "onnxruntime>=1.20.0",
+    "numpy>=2.1.0",
+    "pydantic>=2.10.0",
+    "uvloop>=0.21.0; sys_platform != 'win32'",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.24.0",
+    "ruff>=0.8.0",
+]

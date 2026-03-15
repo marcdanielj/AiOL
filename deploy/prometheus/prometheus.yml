@@ -1,0 +1,31 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: 'gateway'
+    static_configs:
+      - targets: ['gateway:9000']
+    metrics_path: /metrics
+
+  - job_name: 'auth'
+    static_configs:
+      - targets: ['auth:50051']
+
+  - job_name: 'antimonopoly'
+    static_configs:
+      - targets: ['antimonopoly:50053']
+
+  - job_name: 'scylladb'
+    static_configs:
+      - targets: ['scylladb:9180']
+
+  - job_name: 'nats'
+    static_configs:
+      - targets: ['nats:8222']
+    metrics_path: /varz
+
+  - job_name: 'clickhouse'
+    static_configs:
+      - targets: ['clickhouse:8123']
+    metrics_path: /metrics

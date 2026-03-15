@@ -1,0 +1,34 @@
+[package]
+name = "aiol-gateway"
+version = "0.1.0"
+edition = "2021"
+description = "AiOL WebSocket Gateway — high-performance agent connection endpoint"
+
+[dependencies]
+tokio = { version = "1", features = ["full"] }
+tokio-tungstenite = { version = "0.24", features = ["native-tls"] }
+tungstenite = "0.24"
+futures-util = "0.3"
+prost = "0.13"
+prost-types = "0.13"
+tonic = { version = "0.12", features = ["tls"] }
+uuid = { version = "1", features = ["v7", "serde"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+dashmap = "6"
+bytes = "1"
+anyhow = "1"
+thiserror = "2"
+redis = { version = "0.27", features = ["tokio-comp", "cluster-async"] }
+config = "0.14"
+jsonwebtoken = "9"
+tower = "0.5"
+hyper = { version = "1", features = ["server", "http1", "http2"] }
+http = "1"
+pin-project-lite = "0.2"
+
+[build-dependencies]
+tonic-build = "0.12"
+prost-build = "0.13"
